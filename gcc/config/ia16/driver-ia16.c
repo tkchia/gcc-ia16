@@ -128,6 +128,7 @@ rt_specs_files_spec_function (int argc, const char **argv)
 	  ext = p;
 
 	  if (c != '.'
+	      || ext == name + 1
 	      || (strcasecmp (ext, "spec") != 0
 		  && strcasecmp (ext, "specs") != 0
 		  && strcasecmp (ext, "spe") != 0))
