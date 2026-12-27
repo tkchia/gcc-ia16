@@ -42,6 +42,75 @@ string_hash_eq (const void *elem1, const void *elem2)
 	 || strcmp ((const char *) elem1, (const char *)elem2) == 0;
 }
 
+static const char *
+rt_specs_files_add_from_dir (char * /* re-xmalloc'd */ res,
+			     const char *rel_dir, const char *subdir,
+			     const char *full_subdir)
+{
+  const char *p;
+  char c;
+  DIR *dp = opendir (full_subdir);
+
+  if (dp)
+    {
+      struct dirent *ep;
+
+      if (verbose_flag)
+	fnotice (stderr, "%s: searching %s for extra specs files\n", __func__,
+			 full_subdir);
+
+      while ((ep = readdir (dp)) != NULL)
+	{
+	  const char *name = ep->d_name, *ext;
+
+	  p = name;
+	  while ((c = *p++) != '.')
+	    if (! ISALNUM (c) && c != '_')
+	      break;
+	  ext = p;
+
+	  if (c != '.'
+	      || ext == name + 1
+	      || (strcasecmp (ext, "spec") != 0
+		  && strcasecmp (ext, "specs") != 0
+		  && strcasecmp (ext, "spe") != 0))
+	    {
+	      if (verbose_flag)
+		fnotice (stderr, "%s: skipping %s, filename not accepted\n",
+				 __func__, name);
+	    }
+	  else
+	    {
+	      char *full_spec = ACONCAT ((full_subdir, dir_separator_str,
+					  name, NULL));
+	      if (access (full_spec, R_OK) != 0)
+		{
+		  if (verbose_flag)
+		    fnotice (stderr, "%s: skipping %s, inaccessible\n",
+				     __func__, name);
+		}
+	      else
+		{
+		  if (verbose_flag)
+		    fnotice (stderr, "%s: accepting extra specs file %s\n",
+				     __func__, name);
+		  /*
+		   * FIXME?  This will take time that is quadratic in the
+		   * number of specs files in the subdirectory.
+		   */
+		  res = reconcat (res, res, " %:include(", rel_dir, subdir,
+							   dir_separator_str,
+							   name, "%s)", NULL);
+		}
+	    }
+	}
+
+      closedir (dp);
+    }
+
+  return res;
+}
+
 /*
  * TODO:
  * 1) Document the whole r-*.spec & r-*.d mechanism properly in gcc-ia16's
@@ -54,7 +123,6 @@ rt_specs_files_spec_function (int argc, const char **argv)
   int i;
   const char *rel_dir, *full_dir, *rt, *p;
   char *full_spec, *subdir, *full_subdir, *res, c;
-  DIR *dp;
 
   if (argc < 3)
     {
@@ -108,65 +176,8 @@ rt_specs_files_spec_function (int argc, const char **argv)
 
   subdir = ACONCAT ((dir_separator_str, "r-", rt, ".d", NULL));
   full_subdir = ACONCAT ((full_dir, subdir, NULL));
-  dp = opendir (full_subdir);
-  if (dp)
-    {
-      struct dirent *ep;
 
-      if (verbose_flag)
-	fnotice (stderr, "%s: searching %s for extra specs files\n", __func__,
-			 full_subdir);
-
-      while ((ep = readdir (dp)) != NULL)
-	{
-	  const char *name = ep->d_name, *ext;
-
-	  p = name;
-	  while ((c = *p++) != '.')
-	    if (! ISALNUM (c) && c != '_')
-	      break;
-	  ext = p;
-
-	  if (c != '.'
-	      || ext == name + 1
-	      || (strcasecmp (ext, "spec") != 0
-		  && strcasecmp (ext, "specs") != 0
-		  && strcasecmp (ext, "spe") != 0))
-	    {
-	      if (verbose_flag)
-		fnotice (stderr, "%s: skipping %s, filename not accepted\n",
-				 __func__, name);
-	    }
-	  else
-	    {
-	      full_spec = ACONCAT ((full_subdir, dir_separator_str,
-				    name, NULL));
-	      if (access (full_spec, R_OK) != 0)
-		{
-		  if (verbose_flag)
-		    fnotice (stderr, "%s: skipping %s, inaccessible\n",
-				     __func__, name);
-		}
-	      else
-		{
-		  if (verbose_flag)
-		    fnotice (stderr, "%s: accepting extra specs file %s\n",
-				     __func__, name);
-		  /*
-		   * FIXME?  This will take time that is quadratic in the
-		   * number of specs files in the subdirectory.
-		   */
-		  res = reconcat (res, res, " %:include(", rel_dir, subdir,
-							   dir_separator_str,
-							   name, "%s)", NULL);
-		}
-	    }
-	}
-
-      closedir (dp);
-    }
-
-  return res;
+  return rt_specs_files_add_from_dir (res, rel_dir, subdir, full_subdir);
 }
 
 const char *
