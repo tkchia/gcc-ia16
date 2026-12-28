@@ -9,7 +9,7 @@ driver-ia16.o: $(srcdir)/config/ia16/driver-ia16.c $(CONFIG_H) $(SYSTEM_H) \
 #	-- tkchia
 #
 ia16-c.o: $(srcdir)/config/ia16/ia16-c.c $(RTL_H) $(TREE_H) $(CONFIG_H) \
-  $(TM_H) $(GTFILES_H)
+  $(TM_H) $(GTFILES_H) $(srcdir)/config/ia16/*.md
 	@if test \
 	     -e "$(prefix)"/ia16-elf/lib/i80286 \
 	  -o -e "$(prefix)"/lib/gcc/ia16-elf/$(BASEVER_c)/i80286 \
@@ -78,6 +78,8 @@ ia16-c.o: $(srcdir)/config/ia16/ia16-c.c $(RTL_H) $(TREE_H) $(CONFIG_H) \
 	  echo 'and arrange to rebuild GCC.'; \
 	  echo; \
 	  exit 1; \
+	else \
+	  awk 'FNR < 2 && /^#/ { exit 1 }' "$(srcdir)"/config/ia16/*.md; \
 	fi
 	$(COMPILER) -c $(ALL_COMPILERFLAGS) $(ALL_CPPFLAGS) $(INCLUDES) $<
 
